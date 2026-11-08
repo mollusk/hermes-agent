@@ -714,6 +714,22 @@ function onListChange(): void {
   rehydrateFromDiskOnce()
   ingestRows(rowsFor([$sessions.get(), $cronSessions.get(), $messagingSessions.get()]))
   recomputeUnread()
+  void import('./session-unread-remote').then(mod => {
+    const selected = $selectedStoredSessionId.get()
+    const ids = new Set<string>($unreadFinishedSessionIds.get())
+
+    for (const bucket of Object.values($unreadFinishedMarkers.get())) {
+      for (const id of bucket) {
+        ids.add(id)
+      }
+    }
+
+    for (const id of ids) {
+      if (id && id !== selected) {
+        void mod.persistUnreadOnBackgroundFinish(id)
+      }
+    }
+  })
 }
 
 // Wiring: module-scope listeners, same pattern as session-states.ts's

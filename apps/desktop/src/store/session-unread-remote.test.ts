@@ -14,7 +14,7 @@ vi.mock('@/hermes', () => ({
 
 import { $sessions } from '@/store/session'
 
-import { $unreadWriteGuard, clearUnreadOnOpen, markSessionUnread, watchUnreadWriteGuard } from './session-unread-remote'
+import { $unreadWriteGuard, clearUnreadOnOpen, markSessionUnread, persistUnreadOnBackgroundFinish, watchUnreadWriteGuard } from './session-unread-remote'
 
 const row = (id: string, extra: Partial<SessionInfo> = {}): SessionInfo =>
   ({ id, message_count: 1, source: 'cli', started_at: 0, title: id, ...extra }) as SessionInfo
@@ -109,5 +109,37 @@ describe('watchUnreadWriteGuard', () => {
     $sessions.set([row('a', { unread: false })])
 
     expect($unreadWriteGuard.get().has('a')).toBe(true)
+  })
+})
+
+describe('persistUnreadOnBackgroundFinish', () => {
+  it('PATCHes unread when an unfocused finish is not yet on the server', async () => {
+    $sessions.set([row('a', { profile: 'work', unread: false })])
+
+    await persistUnreadOnBackgroundFinish('a')
+
+    expect(patch).toHaveBeenCalledWith('a', true, 'work')
+    expect($sessions.get().find(s => s.id === 'a')?.unread).toBe(true)
+  })
+
+  it('does not PATCH a row the server already marks unread', async () => {
+    $sessions.set([row('a', { unread: true })])
+
+    await persistUnreadOnBackgroundFinish('a')
+
+    expect(patch).not.toHaveBeenCalled()
+  })
+
+  it('does not PATCH a session with no persisted row', async () => {
+    await persistUnreadOnBackgroundFinish('ghost')
+
+    expect(patch).not.toHaveBeenCalled()
+  })
+
+  it('swallows a failed PATCH so the local dot can stay lit', async () => {
+    $sessions.set([row('a', { unread: false })])
+    patch.mockImplementationOnce(() => Promise.reject(new Error('offline')))
+
+    await expect(persistUnreadOnBackgroundFinish('a')).resolves.toBeUndefined()
   })
 })

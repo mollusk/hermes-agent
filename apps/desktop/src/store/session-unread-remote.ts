@@ -78,6 +78,23 @@ export async function clearUnreadOnOpen(storedId: string): Promise<void> {
   }
 }
 
+/** Unfocused finish writes the shared watermark Focus paints. No-op when the
+ *  row is missing or the server already says unread. A failed PATCH is
+ *  swallowed: the local dot stays lit and a later list pass can retry. */
+export async function persistUnreadOnBackgroundFinish(storedId: string): Promise<void> {
+  const row = rowFor(storedId)
+
+  if (!row || row.unread === true) {
+    return
+  }
+
+  try {
+    await markSessionUnread(storedId, true)
+  } catch {
+    // The local marker is already set. Do not throw into the finish edge.
+  }
+}
+
 /** Release guard entries once a list page confirms the value we wrote. Call
  *  once at boot, next to watchSessionPins(). */
 export function watchUnreadWriteGuard(): void {

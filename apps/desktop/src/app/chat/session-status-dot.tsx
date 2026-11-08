@@ -1,9 +1,6 @@
-import { useStore } from '@nanostores/react'
-
 import { type Translations, useI18n } from '@/i18n'
 import { useStoreSelector } from '@/lib/use-session-slice'
 import { cn } from '@/lib/utils'
-import { $sessionColorById, sessionColorFor } from '@/store/session-color'
 import { $sessionDotStateById, type SessionDotState } from '@/store/session-dot-state'
 import type { SessionInfo } from '@/types/hermes'
 
@@ -59,13 +56,11 @@ const DOT_VARIANTS: Record<SessionDotState, DotVariant> = {
     role: 'status',
     title: r => r.backgroundRunning
   },
-  // Emerald — the turn finished while the user was looking elsewhere. The
-  // color is theme-derived (`--ui-success`, a success green rotated toward the
-  // accent) so eight finished dots can't sit in the sidebar fighting a palette
-  // they don't belong to. Under a green accent it stays emerald.
+  // Emerald-bright — a turn finished while the user was looking elsewhere.
+  // Fixed green, not the theme success token, so it matches Focus unread.
   unread: {
     ariaLabel: r => r.finishedUnread,
-    className: `${DOT_BASE} bg-(--ui-success)`,
+    className: `${DOT_BASE} bg-[#3DDC84]`,
     role: 'status',
     title: r => r.finishedUnread
   },
@@ -116,20 +111,12 @@ export interface SessionStatusDotProps {
 /**
  * SESSION STATUS DOT — the ONE primitive the sidebar row, the pane tabs, and
  * the session switcher render, so a session's status can never disagree
- * between surfaces. It resolves everything itself from the stored session id:
- * the live state (via `$sessionDotStateById`, already reduced to one mutually
- * exclusive answer) and the color (override → project, via `sessionColorFor`).
- * An idle session shows its project color; the active states own the dot with
- * their semantic color so an attention cue is never masked by the tint.
+ * between surfaces. It resolves the live state from `$sessionDotStateById`.
+ * Unread is bright green. Read is gray. Live states keep their own colors.
  */
-export function SessionStatusDot({ storedSessionId, session, branchStem, className }: SessionStatusDotProps) {
+export function SessionStatusDot({ storedSessionId, branchStem, className }: SessionStatusDotProps) {
   const { t } = useI18n()
   const r = t.sidebar.row
-
-  // Subscribe to the shared color map for reactivity; sessionColorFor falls
-  // back to the resolver for a session outside the recents page.
-  useStore($sessionColorById)
-  const color = sessionColorFor(session) ?? null
 
   // Selector, not a plain useStore: the map is rebuilt whenever any session's
   // status changes, but a given dot only repaints when ITS OWN state flips.
@@ -147,10 +134,9 @@ export function SessionStatusDot({ storedSessionId, session, branchStem, classNa
         </span>
       ) : null}
       {dotState === 'idle' ? (
-        // Rendered even with no color to paint: an empty dot of the same size
-        // keeps every row's title on one left edge, so a session finishing
-        // can't shift the list under the pointer.
-        <span aria-hidden="true" className={variant.className} style={color ? { backgroundColor: color } : undefined} />
+        // Read is a plain gray dot. Project color stays off this mark so
+        // read and unread cannot disagree between Desktop and Focus.
+        <span aria-hidden="true" className={variant.className} />
       ) : (
         <span
           aria-label={variant.ariaLabel?.(r)}

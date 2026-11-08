@@ -96,6 +96,7 @@ import {
 } from './session-request-router'
 import { orderTilesByTree } from './session-tile-order'
 import { ackStoredSessionId, isMessagingCompletion, markSessionUnreadFinished } from './session-unread'
+import { persistUnreadOnBackgroundFinish } from './session-unread-remote'
 import { migrateTranscriptTailsForProfile } from './transcript-tail-cache'
 import { isBrowserWindow, isSecondaryWindow } from './windows'
 
@@ -794,6 +795,7 @@ function lightUnreadCompletion(storedId: string, runtimeId?: string) {
     // Flags the transient atom AND persists a marker, so the green dot
     // survives an app restart (see session-unread.ts).
     markSessionUnreadFinished(storedId, profileHint)
+    void persistUnreadOnBackgroundFinish(storedId)
   }
 }
 
